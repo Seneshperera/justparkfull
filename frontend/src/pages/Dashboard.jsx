@@ -1,9 +1,27 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { MapPin, Car, Plus } from 'lucide-react';
 import Navbar from './Navbar.jsx';
+import { useNavigate } from 'react-router-dom';
 
 const Dashboard = () => {
   const [selectedTimeRange, setSelectedTimeRange] = useState('7d');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [showVerifyMessage, setShowVerifyMessage] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    // Check for token in localStorage
+    const token = localStorage.getItem('token');
+    if (!token) {
+      setShowVerifyMessage(true);
+      setIsAuthenticated(false);
+      // Optionally redirect to login after showing message
+      // navigate('/login');
+    } else {
+      setIsAuthenticated(true);
+      setShowVerifyMessage(false);
+    }
+  }, [navigate]);
 
   const stats = [
     {
@@ -66,6 +84,24 @@ const Dashboard = () => {
     console.log('Navigating to Add Parking page');
     window.location.href = '/add-parking';
   };
+
+  if (showVerifyMessage) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-gray-100 p-4">
+        <h2 className="text-2xl font-semibold text-red-600 mb-4">Please verify your email first to access the dashboard.</h2>
+        <button
+          onClick={() => navigate('/login')}
+          className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-full"
+        >
+          Go to Login
+        </button>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return null; // or a loading spinner
+  }
 
   return (
     <div className="min-h-screen bg-gray-100">

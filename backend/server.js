@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const nodemailer = require('nodemailer');
 require('dotenv').config();
 
 // Import routes
@@ -10,6 +11,27 @@ const paymentRoutes = require('./routes/paymentroutes');
 
 // Database connection
 require('./Config/db');
+
+// Test email configuration
+const testEmailConfiguration = () => {
+    console.log('🔧 Testing email configuration...');
+
+    const transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+            user: process.env.EMAIL_USER,
+            pass: process.env.EMAIL_PASS
+        }
+    });
+
+    transporter.verify((error, success) => {
+        if (error) {
+            console.log('❌ Email configuration failed:', error.message);
+        } else {
+            console.log('✅ Email configuration successful!');
+        }
+    });
+};
 
 const app = express();
 

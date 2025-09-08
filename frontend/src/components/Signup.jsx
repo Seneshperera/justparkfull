@@ -25,7 +25,7 @@ const Signup = () => {
       return;
     }
     try {
-      await axios.post('http://localhost:5000/api/auth/register', {
+      const response = await axios.post('http://localhost:5000/api/auth/register', {
         full_name,
         email,
         nic,
@@ -34,17 +34,17 @@ const Signup = () => {
         password,
         confirm_password
       });
-      alert('Registration successful!');
 
-  if (selectedRole === "landowner") {
-    navigate("/Dashboard");
-  } else if (selectedRole === "driver") {
-    navigate("/search");
-  }
-  } catch (err) {
-    alert(err.response?.data?.message || 'Registration failed');
-  }
-};
+      if (response.data.success && response.data.requiresVerification) {
+        alert('Please verify your account');
+        navigate('/verification-success');
+      } else {
+        alert('Registration successful!');
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Registration failed');
+    }
+  };
 
   return (
     <div className="flex flex-col min-h-screen bg-white">

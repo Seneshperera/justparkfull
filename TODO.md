@@ -1,0 +1,2 @@
+- [x] Update Signup.jsx to show popup message "Please verify your account" after successful registration requiring verification
+- [x] Test the signup flow to ensure popup appears after clicking create account
