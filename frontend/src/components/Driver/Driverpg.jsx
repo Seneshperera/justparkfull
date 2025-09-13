@@ -1,13 +1,16 @@
 import React, { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import axios from 'axios'
 
 const Driverpg = () => {
 
   const navigate = useNavigate()
   const location = useLocation()
-  const bookingData = location.state?.bookingData || {}
-
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('card')
+
+  // Get booking data from navigation state
+  const bookingData = location.state || {}
+  const { bookingId, bookingDetails: bookingInfo, totalPrice } = bookingData
   const [formData, setFormData] = useState({
     cardNumber: '',
     expiryDate: '',
@@ -58,47 +61,47 @@ const Driverpg = () => {
   }
 
   const handlePayment = async () => {
+    if (!bookingId) {
+      alert('No booking found. Please go back and create a booking first.')
+      return
+    }
+
     setIsProcessing(true)
 
     try {
-      // Handle both single booking and multiple bookings
-      const bookingsToCreate = Array.isArray(bookingData) ? bookingData : [bookingData]
+      // Get token for authentication
+      const token = localStorage.getItem('token')
+      if (!token) {
+        alert('Please login to continue')
+        setIsProcessing(false)
+        return
+      }
 
-      // Create all bookings
-      const bookingPromises = bookingsToCreate.map(async (booking) => {
-        const response = await fetch('http://localhost:5000/api/booking/create', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(booking)
-        })
+      // Process payment via API
+      const paymentData = {
+        booking_id: bookingId,
+        amount: totalPrice || bookingDetails.totalPrice.replace('LKR. ', '').replace(',', ''),
+        method: selectedPaymentMethod
+      }
 
-        const result = await response.json()
-
-        if (!response.ok) {
-          throw new Error(result.message || 'Failed to create booking')
+      const response = await axios.post('http://localhost:5000/api/payment/process', paymentData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
         }
-
-        return result
       })
 
-      // Wait for all bookings to be created
-      const results = await Promise.all(bookingPromises)
-
-      console.log('All bookings created successfully:', results)
-
-      // If all bookings are successful, simulate payment processing
-      setTimeout(() => {
-        setIsProcessing(false)
-        // Navigate to success page
+      if (response.data.success) {
+        // Payment successful, navigate to success page
         navigate('/bookingsuccess')
-      }, 3000)
-
+      } else {
+        alert('Payment failed: ' + response.data.message)
+      }
     } catch (error) {
-      console.error('Error creating booking:', error)
+      console.error('Payment error:', error)
+      alert('Payment failed. Please try again.')
+    } finally {
       setIsProcessing(false)
-      alert('Failed to create booking: ' + error.message)
     }
   }
 

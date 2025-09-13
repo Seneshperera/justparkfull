@@ -1,34 +1,53 @@
 const db = require('../Config/db');
 
-// Search parking
-const searchParking = (req, res) => {
-    console.log("🔍 Searching for parking");
-    
-    const { area, date, fromTime, toTime } = req.query;
+/**
+ * Validates parking search input
+ * @param {Object} searchParams - Search parameters from query
+ * @returns {Object} Validation result with success and message
+ */
+const validateSearchInput = (searchParams) => {
+    const { area } = searchParams;
 
-    // Validate required field
-    if (!area) {
+    if (!area || area.trim().length === 0) {
+        return { success: false, message: "Area parameter is required for search" };
+    }
+
+    if (area.length < 2) {
+        return { success: false, message: "Area must be at least 2 characters long" };
+    }
+
+    return { success: true };
+};
+
+/**
+ * Searches for available parking spaces in a specific area
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ */
+const searchParking = (req, res) => {
+    const validation = validateSearchInput(req.query);
+
+    if (!validation.success) {
         return res.status(400).json({
             success: false,
-            message: "Area parameter is required for search"
+            message: validation.message
         });
     }
 
-    // Simple filter: location contains area and available slots > 0
-    // Note: For a real application, you would want to check availability based on date and time
-    const sql = "SELECT * FROM parking WHERE location LIKE ? AND available_slots > 0";
-    
+    const { area, date, fromTime, toTime } = req.query;
+
+    // Filter: location contains area, available slots > 0, and status = active
+    const sql = "SELECT * FROM parking WHERE location LIKE ? AND available_slots > 0 AND status = 'active'";
+
     db.query(sql, [`%${area}%`], (err, results) => {
         if (err) {
-            console.error("❌ Error searching parking:", err);
-            return res.status(500).json({ 
+            console.error("Error searching parking:", err.message);
+            return res.status(500).json({
                 success: false,
-                error: "Database error occurred while searching parking",
-                details: err.message 
+                message: "Failed to search parking spaces"
             });
         }
 
-        console.log(`✅ Found ${results.length} parking spaces`);
         res.json({
             success: true,
             data: results,
@@ -43,39 +62,55 @@ const searchParking = (req, res) => {
     });
 };
 
-// Get all parking spaces
+/**
+ * Retrieves all parking spaces ordered by location
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ */
 const getAllParking = (req, res) => {
-    console.log("📋 Getting all parking spaces");
-    
     const sql = "SELECT * FROM parking ORDER BY location";
-    
+
     db.query(sql, (err, results) => {
         if (err) {
-            console.error("❌ Error fetching parking:", err);
-            return res.status(500).json({ error: err.message });
+            console.error("Error fetching parking:", err.message);
+            return res.status(500).json({
+                success: false,
+                message: "Failed to fetch parking spaces"
+            });
         }
 
-        console.log(`✅ Found ${results.length} parking spaces`);
         res.json({
             success: true,
-            data: results
+            data: results,
+            count: results.length
         });
     });
 };
 
-// Get parking by ID
+/**
+ * Retrieves a specific parking space by ID
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ */
 const getParkingById = (req, res) => {
-    console.log("🎯 Getting parking by ID");
-    
     const parkingId = req.params.parkingId;
+
+    // Validate parking ID
+    if (!parkingId || isNaN(parkingId)) {
+        return res.status(400).json({
+            success: false,
+            message: "Valid parking ID is required"
+        });
+    }
+
     const sql = "SELECT * FROM parking WHERE id = ?";
-    
+
     db.query(sql, [parkingId], (err, results) => {
         if (err) {
-            console.error("❌ Error fetching parking:", err);
-            return res.status(500).json({ 
+            console.error("Error fetching parking:", err.message);
+            return res.status(500).json({
                 success: false,
-                error: err.message 
+                message: "Failed to fetch parking details"
             });
         }
 
@@ -86,7 +121,6 @@ const getParkingById = (req, res) => {
             });
         }
 
-        console.log("✅ Parking space found");
         res.json({
             success: true,
             data: results[0]
@@ -94,19 +128,32 @@ const getParkingById = (req, res) => {
     });
 };
 
-// Check parking availability
+/**
+ * Checks the availability of a parking space
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ */
 const checkAvailability = (req, res) => {
-    console.log("⏰ Checking parking availability");
-    
-    const { parking_id, date, start_time, end_time } = req.body;
-    
+    const { parking_id } = req.body;
+
+    // Validate parking ID
+    if (!parking_id || isNaN(parking_id)) {
+        return res.status(400).json({
+            success: false,
+            message: "Valid parking ID is required"
+        });
+    }
+
     // Simple availability check - just check if slots are available
     const sql = "SELECT available_slots FROM parking WHERE id = ?";
-    
+
     db.query(sql, [parking_id], (err, results) => {
         if (err) {
-            console.error("❌ Error checking availability:", err);
-            return res.status(500).json({ error: err.message });
+            console.error("Error checking availability:", err.message);
+            return res.status(500).json({
+                success: false,
+                message: "Failed to check parking availability"
+            });
         }
 
         if (results.length === 0) {
@@ -119,8 +166,6 @@ const checkAvailability = (req, res) => {
         const availableSlots = results[0].available_slots;
         const isAvailable = availableSlots > 0;
 
-        console.log(`✅ Availability checked: ${isAvailable ? 'Available' : 'Not available'}`);
-        
         res.json({
             success: true,
             available: isAvailable,

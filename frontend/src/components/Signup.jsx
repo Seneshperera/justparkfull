@@ -3,48 +3,69 @@ import Navbar from "./navbar.jsx";
 import SignupImage from "../assets/signup.png";
 import { FaCarSide } from "react-icons/fa";
 import { GiFarmer } from "react-icons/gi";
+import { MdBusiness } from "react-icons/md";
 import { useNavigate } from 'react-router-dom'
 import {Link} from 'react-router-dom'
 import axios from 'axios';
 
 const Signup = () => {
-  const [full_name, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [nic, setNic] = useState("");
-  const [phone_number, setPhoneNumber] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm_password, setConfirmPassword] = useState("");
-  const [user_type, setUserType] = useState("");
   const [selectedRole, setSelectedRole] = useState("");
-  const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    full_name: '',
+    email: '',
+    nic: '',
+    phone_number: '',
+    password: '',
+    confirm_password: ''
+  });
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate()
 
-  const handleSignup = async (e) => {
-    e.preventDefault();
-    if (!selectedRole) {
-      alert("Please select a role before creating an account.");
-      return;
-    }
-    try {
-      const response = await axios.post('http://localhost:5000/api/auth/register', {
-        full_name,
-        email,
-        nic,
-        phone_number,
-        user_type,
-        password,
-        confirm_password
-      });
-
-      if (response.data.success && response.data.requiresVerification) {
-        alert('Please verify your account');
-        navigate('/verification-success');
-      } else {
-        alert('Registration successful!');
-      }
-    } catch (err) {
-      alert(err.response?.data?.message || 'Registration failed');
-    }
+  const handleInputChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
   };
+
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  setError('');
+  setSuccess('');
+  setLoading(true);
+
+  if (!selectedRole) {
+    setError("Please select a role before creating an account.");
+    setLoading(false);
+    return;
+  }
+
+  if (formData.password !== formData.confirm_password) {
+    setError("Passwords do not match.");
+    setLoading(false);
+    return;
+  }
+
+  try {
+    const response = await axios.post('http://localhost:5000/api/auth/register', {
+      ...formData,
+      user_type: selectedRole
+    });
+
+    if (response.data.success) {
+      setSuccess("Registration successful! Please check your email to verify your account.");
+    } else {
+      setError(response.data.message || "Registration failed. Please try again.");
+    }
+  } catch (err) {
+    console.error('Registration error:', err);
+    setError(err.response?.data?.message || "Registration failed. Please try again.");
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="flex flex-col min-h-screen bg-white">
@@ -55,130 +76,151 @@ const Signup = () => {
         <div className="flex flex-col w-full md:w-1/2">
           <h1 className="text-5xl font-bold mb-6">Sign Up</h1>
 
-          <form className="space-y-4 on" onSubmit={handleSignup}>
+          {error && <div className="bg-red-100 text-red-700 p-3 rounded mb-4">{error}</div>}
+          {success && <div className="bg-green-100 text-green-700 p-3 rounded mb-4">{success}</div>}
+
+          <form className="space-y-4" onSubmit={handleSubmit}>
             {/* Full Name */}
-  <div>
-    <label className="text-sm font-medium">Full Name</label>
-    <input
-      type="text"
-      placeholder="Enter Full Name"
-      value={full_name}
-      onChange={(e) => setFullName(e.target.value)}
-      className="w-full mt-1 p-3 border rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
-      required
-    />
-  </div>
+            <div>
+              <label className="text-sm font-medium">Full Name</label>
+              <input
+                type="text"
+                name="full_name"
+                placeholder="Enter Full Name"
+                value={formData.full_name}
+                onChange={handleInputChange}
+                className="w-full mt-1 p-3 border rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
+                required
+              />
+            </div>
 
-  {/* Role Buttons */}
-  <div className="flex gap-4">
-    <label className={`flex items-center gap-2 px-4 py-2 rounded-full shadow cursor-pointer transition 
-      ${selectedRole === "driver" ? "bg-green-500 text-white hover:bg-green-600" : "bg-gray-200 text-black hover:bg-gray-300"}`}>
-      <input
-        type="radio"
-        name="role"
-        value="driver"
-        className="hidden"
-        checked={selectedRole === "driver"}
-        onChange={() => {
-          setSelectedRole("driver");
-          setUserType("driver");
-        }}
-      />
-      <FaCarSide /> Driver
-    </label>
+            {/* Role Buttons */}
+            <div className="flex gap-4 flex-wrap">
+              <label
+                className={`flex items-center gap-2 px-4 py-2 rounded-full shadow cursor-pointer transition
+                ${selectedRole === "driver" ? "bg-green-500 text-white hover:bg-green-600" : "bg-gray-200 text-black hover:bg-gray-300"}`}
+              >
+                <input
+                  type="radio"
+                  name="role"
+                  value="driver"
+                  className="hidden"
+                  checked={selectedRole === "driver"}
+                  onChange={() => setSelectedRole("driver")}
+                />
+                <FaCarSide /> Driver
+              </label>
 
-    <label className={`flex items-center gap-2 px-4 py-2 rounded-full shadow cursor-pointer transition 
-      ${selectedRole === "landowner" ? "bg-green-500 text-white hover:bg-green-600" : "bg-gray-200 text-black hover:bg-gray-300"}`}>
-      <input
-        type="radio"
-        name="role"
-        value="landowner"
-        className="hidden"
-        checked={selectedRole === "landowner"}
-        onChange={() => {
-          setSelectedRole("landowner");
-          setUserType("landowner");
-        }}
-      />
-      <GiFarmer /> Landowner
-    </label>
-  </div>
+              <label
+                className={`flex items-center gap-2 px-4 py-2 rounded-full shadow cursor-pointer transition
+                ${selectedRole === "landowner" ? "bg-green-500 text-white hover:bg-green-600" : "bg-gray-200 text-black hover:bg-gray-300"}`}
+              >
+                <input
+                  type="radio"
+                  name="role"
+                  value="landowner"
+                  className="hidden"
+                  checked={selectedRole === "landowner"}
+                  onChange={() => setSelectedRole("landowner")}
+                />
+                <GiFarmer /> Landowner
+              </label>
 
-  {/* Email */}
-  <div>
-    <label className="text-sm font-medium">Email</label>
-    <input
-      type="email"
-      placeholder="Enter Email"
-      value={email}
-      onChange={(e) => setEmail(e.target.value)}
-      className="w-full mt-1 p-3 border rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
-      required
-    />
-  </div>
+              <label
+                className={`flex items-center gap-2 px-4 py-2 rounded-full shadow cursor-pointer transition
+                ${selectedRole === "municipal" ? "bg-green-500 text-white hover:bg-green-600" : "bg-gray-200 text-black hover:bg-gray-300"}`}
+              >
+                <input
+                  type="radio"
+                  name="role"
+                  value="municipal"
+                  className="hidden"
+                  checked={selectedRole === "municipal"}
+                  onChange={() => setSelectedRole("municipal")}
+                />
+                <MdBusiness /> Municipal
+              </label>
+            </div>
 
-  {/* NIC */}
-  <div>
-    <label className="text-sm font-medium">NIC</label>
-    <input
-      type="text"
-      placeholder="Enter NIC"
-      value={nic}
-      onChange={(e) => setNic(e.target.value)}
-      className="w-full mt-1 p-3 border rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
-      required
-    />
-  </div>
+            {/* Email */}
+            <div>
+              <label className="text-sm font-medium">Email</label>
+              <input
+                type="email"
+                name="email"
+                placeholder="Enter Email"
+                value={formData.email}
+                onChange={handleInputChange}
+                className="w-full mt-1 p-3 border rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
+                required
+              />
+            </div>
 
-  {/* Phone Number */}
-  <div>
-    <label className="text-sm font-medium">Phone Number</label>
-    <input
-      type="tel"
-      placeholder="Enter Phone Number"
-      value={phone_number}
-      onChange={(e) => setPhoneNumber(e.target.value)}
-      className="w-full mt-1 p-3 border-2 rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
-      required
-    />
-  </div>
+            {/* NIC */}
+            <div>
+              <label className="text-sm font-medium">NIC</label>
+              <input
+                type="text"
+                name="nic"
+                placeholder="Enter NIC"
+                value={formData.nic}
+                onChange={handleInputChange}
+                className="w-full mt-1 p-3 border rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
+                required
+              />
+            </div>
 
-  {/* Password */}
-  <div>
-    <label className="text-sm font-medium">Password</label>
-    <input
-      type="password"
-      placeholder="Enter Password"
-      value={password}
-      onChange={(e) => setPassword(e.target.value)}
-      className="w-full mt-1 p-3 border rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
-      required
-    />
-  </div>
+            {/* Phone Number */}
+            <div>
+              <label className="text-sm font-medium">Phone Number</label>
+              <input
+                type="tel"
+                name="phone_number"
+                placeholder="Enter Phone Number"
+                value={formData.phone_number}
+                onChange={handleInputChange}
+                className="w-full mt-1 p-3 border rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
+                required
+              />
+            </div>
 
-  {/* Confirm Password */}
-  <div>
-    <label className="text-sm font-medium">Confirm Password</label>
-    <input
-      type="password"
-      placeholder="Confirm Password"
-      value={confirm_password}
-      onChange={(e) => setConfirmPassword(e.target.value)}
-      className="w-full mt-1 p-3 border rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
-      required
-    />
-  </div>
+            {/* Password */}
+            <div>
+              <label className="text-sm font-medium">Password</label>
+              <input
+                type="password"
+                name="password"
+                placeholder="Enter Password"
+                value={formData.password}
+                onChange={handleInputChange}
+                className="w-full mt-1 p-3 border rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
+                required
+              />
+            </div>
+
+            {/* Confirm Password */}
+            <div>
+              <label className="text-sm font-medium">Confirm Password</label>
+              <input
+                type="password"
+                name="confirm_password"
+                placeholder="Confirm Password"
+                value={formData.confirm_password}
+                onChange={handleInputChange}
+                className="w-full mt-1 p-3 border rounded-full focus:outline-none focus:ring-2 focus:ring-green-500"
+                required
+              />
+            </div>
 
             {/* Buttons */}
             <div className="flex gap-4 items-center">
-              
-                <button
-                  type="submit"
-                  className="w-full bg-green-500 hover:bg-green-600 text-white py-3 rounded-full"
-                >
-                  Create Account
-                </button>
-
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-green-500 hover:bg-green-600 disabled:bg-gray-400 text-white py-3 rounded-full"
+              >
+                {loading ? 'Creating Account...' : 'Create Account'}
+              </button>
             </div>
 
             <div className="text-center text-sm">
@@ -188,7 +230,6 @@ const Signup = () => {
                 Login
                 </button>
               </Link>
-              
             </div>
           </form>
         </div>

@@ -1,17 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import axios from 'axios';
 
 const Booking = () => {
   // Use proper navigation
   const navigate = useNavigate();
-  
-  // Mock booking data (in real app, this would come from navigation state)
-  const bookingData = {
+  const location = useLocation();
+
+  // Get selected parking data from navigation state
+  const selectedParking = location.state?.selectedParking;
+
+  // Use real parking data or fallback to mock data
+  const bookingData = selectedParking ? {
+    parkingTitle: selectedParking.title,
+    basePrice: selectedParking.price_per_hour,
+    location: selectedParking.location,
+    owner: selectedParking.contact_name,
+    phone: selectedParking.contact_number,
+    parkingId: selectedParking.id,
+    availableSlots: selectedParking.available_slots
+  } : {
     parkingTitle: 'Secure Parking Lot A',
     basePrice: 12,
     location: 'Homagama ABC',
     owner: 'Nimal Perera',
-    phone: '0772357123'
+    phone: '0772357123',
+    parkingId: 1,
+    availableSlots: 4
   };
 
   // Slot configuration - 4 slots with different statuses
@@ -53,25 +68,60 @@ const Booking = () => {
     );
   };
 
-  const handleConfirmPay = () => {
+  const handleConfirmPay = async () => {
     if (bookingDetails.selectedSlots.length === 0) {
       alert('Please select at least one parking slot');
       return;
     }
 
-    // Prepare booking data for each selected slot
-    const bookingDataArray = bookingDetails.selectedSlots.map(slot => ({
-      parking_id: 1, // This should come from the selected parking spot - using 1 for now
-      slot_number: slot.id.toString(), // Single slot number per booking
-      date: bookingDetails.date,
-      start_time: bookingDetails.arrivingTime,
-      end_time: bookingDetails.leavingTime,
-      total_price: bookingDetails.totalPrice / bookingDetails.selectedSlots.length, // Divide total price among slots
-      driver_id: 1 // This should come from user authentication context
-    }));
+    try {
+      // Get userId from localStorage token
+      const token = localStorage.getItem('token');
+      if (!token) {
+        alert('Please login to continue');
+        return;
+      }
 
-    // Navigate to driverpg page for payment processing with booking data array
-    navigate('/driverpg', { state: { bookingData: bookingDataArray } });
+      // Decode token to get userId
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      const userId = payload.userId;
+
+      // Prepare booking data
+      const bookingDataToSend = {
+        driver_id: userId,
+        parking_id: bookingData.parkingId, // Use real parking ID from selected parking
+        slot_number: bookingDetails.selectedSlots[0].id, // Use first selected slot
+        date: bookingDetails.date.replace(/\s/g, ''), // Remove spaces
+        start_time: bookingDetails.arrivingTime,
+        end_time: bookingDetails.leavingTime,
+        total_price: bookingDetails.totalPrice
+      };
+
+      // Create booking via API
+      const response = await axios.post('http://localhost:5000/api/booking/create', bookingDataToSend, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (response.data.success) {
+        // Navigate to payment page with booking data
+        navigate('/driverpg', {
+          state: {
+            bookingId: response.data.bookingId,
+            bookingDetails: bookingDetails,
+            bookingData: bookingData,
+            totalPrice: bookingDetails.totalPrice
+          }
+        });
+      } else {
+        alert('Failed to create booking: ' + response.data.message);
+      }
+    } catch (error) {
+      console.error('Error creating booking:', error);
+      alert('Failed to create booking. Please try again.');
+    }
   };
 
   const getSlotClassName = (slot) => {
@@ -88,39 +138,6 @@ const Booking = () => {
 
   return (
     <div className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <header className="bg-white shadow-sm px-6 py-4">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <div className="flex items-center space-x-8">
-            <h1 className="text-2xl font-bold">
-              <span className="text-gray-800">Just</span>
-              <span className="text-green-600">Park.lk</span>
-            </h1>
-            <nav className="flex space-x-6">
-              <button 
-                onClick={() => navigate('/')}
-                className="text-gray-600 hover:text-gray-800 font-medium"
-              >
-                Home
-              </button>
-              <button className="text-gray-600 hover:text-gray-800 font-medium">About</button>
-              <button className="text-gray-600 hover:text-gray-800 font-medium">Services</button>
-            </nav>
-          </div>
-          
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2">
-              <span className="text-sm">🌐</span>
-              <span className="text-sm font-medium">EN</span>
-            </div>
-            <button className="text-gray-600 hover:text-gray-800 font-medium">Contact Sales</button>
-            <button className="text-gray-600 hover:text-gray-800 font-medium">Login</button>
-            <button className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium">
-              Sign up free
-            </button>
-          </div>
-        </div>
-      </header>
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-6 py-8">

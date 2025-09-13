@@ -1,28 +1,52 @@
-import React,{useState} from 'react'
+import React, { useState } from 'react'
 import Navbar from './navbar.jsx'
 import Image from '../assets/Login.png'
 import { FcGoogle } from 'react-icons/fc';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
-
 const Login = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [formData, setFormData] = useState({
+    email: '',
+    password: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const navigate = useNavigate();
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    try {
-      const res = await axios.post('http://localhost:5000/api/auth/login', {
-        email,
-        password
-      });
 
-      localStorage.setItem('token', res.data.token);
-      alert('Login successful!');
-      navigate(res.data.dashboardUrl);
+  const handleInputChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await axios.post('http://localhost:5000/api/auth/login', formData);
+
+      if (response.data.success) {
+        // Store token in localStorage
+        localStorage.setItem('token', response.data.token);
+
+        // Navigate to the correct dashboard
+        navigate(response.data.dashboardUrl);
+      } else {
+        setError(response.data.message || 'Login failed');
+      }
     } catch (err) {
-      alert(err.response?.data?.message || 'Login failed');
+      console.error('Login error:', err);
+      if (err.response && err.response.data && err.response.data.message) {
+        setError(err.response.data.message);
+      } else {
+        setError('An error occurred during login');
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -39,38 +63,48 @@ const Login = () => {
             Login
           </h1>
 
-          <form className='w-full max-w-md mt-6' onSubmit={handleLogin}>
-           <div className='mb-4'>
-    <label className='block mb-1'>Email:</label>
-    <input 
-      type="email" 
-      name="email" 
-      value={email}
-      onChange={(e) => setEmail(e.target.value)}
-      className='w-full p-2 border rounded-md' 
-      required
-    />
-  </div>
+          <form className='w-full max-w-md mt-6' onSubmit={handleSubmit}>
+            <div className='mb-4'>
+              <label className='block mb-1'>Email:</label>
+              <input
+                type="email"
+                name="email"
+                className='w-full p-2 border rounded-md'
+                value={formData.email}
+                onChange={handleInputChange}
+                required
+              />
+            </div>
 
-  <div className='mb-4'>
-    <label className='block mb-1'>Password:</label>
-    <input 
-      type="password" 
-      name="password" 
-      value={password}
-      onChange={(e) => setPassword(e.target.value)}
-      className='w-full p-2 border rounded-md' 
-      required
-    />
-  </div>
+            <div className='mb-4'>
+              <label className='block mb-1'>Password:</label>
+              <input
+                type="password"
+                name="password"
+                className='w-full p-2 border rounded-md'
+                value={formData.password}
+                onChange={handleInputChange}
+                required
+              />
+            </div>
 
             <div className="text-right mt-1">
               <Link to="/forgetpassword"><button className='text-xs text-blue-500 hover:underline'>Forgot Password</button></Link>
             </div>
 
+            {error && (
+              <div className="text-red-600 text-sm mb-2">
+                {error}
+              </div>
+            )}
+
             <div className='mt-4'>
-              <button type='submit' className='w-full bg-[#33A21F] hover:bg-gray-400 rounded-3xl p-3 text-white'>
-                Login
+              <button
+                type='submit'
+                className='w-full bg-[#33A21F] hover:bg-gray-400 rounded-3xl p-3 text-white'
+                disabled={loading}
+              >
+                {loading ? 'Logging in...' : 'Login'}
               </button>
             </div>
 

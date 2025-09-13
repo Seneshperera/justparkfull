@@ -1,12 +1,19 @@
 const express = require('express');
 const router = express.Router();
 const bookingController = require('../controllers/bookingcontroller');
+const { verifyToken, requireRole } = require('../middlewares/authmiddleware');
 
-// Create new booking
-router.post('/create', bookingController.createBooking);
+// POST /create - Create new booking endpoint (Protected - requires authentication)
+// Creates a new parking booking for authenticated user
+// Body: { driver_id, parking_id, slot_number, date, start_time, end_time, total_price }
+// Returns: { success, bookingId, message } or error
+router.post('/create', verifyToken, bookingController.createBooking);
 
-// Get all bookings for a user (SPECIFIC ROUTE FIRST)
-router.get('/user/:userId', (req, res) => {
+// GET /user/:userId - Get all bookings for a user (Protected - requires authentication)
+// Retrieves all bookings for the specified user ID
+// Params: userId
+// Returns: { success, data: [bookings], count } or error
+router.get('/user/:userId', verifyToken, (req, res) => {
     console.log("📋 Getting user bookings");
     
     const userId = req.params.userId;
@@ -38,10 +45,10 @@ router.get('/user/:userId', (req, res) => {
     });
 });
 
-// Get booking details by ID (GENERIC ROUTE LAST)
-router.get('/:bookingId', bookingController.getBooking);
+// Get booking details by ID (Protected - requires authentication)
+router.get('/:bookingId', verifyToken, bookingController.getBooking);
 
-// Update booking status
-router.patch('/:bookingId/status', bookingController.updateBookingStatus);
+// Update booking status (Protected - requires authentication)
+router.patch('/:bookingId/status', verifyToken, bookingController.updateBookingStatus);
 
 module.exports = router;

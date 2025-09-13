@@ -1,69 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { MapPin, Car, Plus } from 'lucide-react';
 import Navbar from './Navbar.jsx';
+import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 
 const Dashboard = () => {
   const [selectedTimeRange, setSelectedTimeRange] = useState('7d');
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [showVerifyMessage, setShowVerifyMessage] = useState(false);
+  const [stats, setStats] = useState({
+    totalSpots: 0,
+    availableSpots: 0,
+    occupiedSpots: 0
+  });
+  const [parkingSpots, setParkingSpots] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const navigate = useNavigate();
-
-  useEffect(() => {
-    // Check for token in localStorage
-    const token = localStorage.getItem('token');
-    if (!token) {
-      setShowVerifyMessage(true);
-      setIsAuthenticated(false);
-      // Optionally redirect to login after showing message
-      // navigate('/login');
-    } else {
-      setIsAuthenticated(true);
-      setShowVerifyMessage(false);
-    }
-  }, [navigate]);
-
-  const stats = [
-    {
-      title: 'Total Parking spots',
-      value: '20',
-      bgColor: 'bg-white',
-      textColor: 'text-gray-800'
-    },
-    {
-      title: 'Available spots',
-      value: '13',
-      bgColor: 'bg-white',
-      textColor: 'text-gray-800'
-    },
-    {
-      title: 'Occupied spots',
-      value: '07',
-      bgColor: 'bg-white',
-      textColor: 'text-gray-800'
-    }
-  ];
-
-  const parkingSpots = [
-    {
-      id: 'main-street',
-      name: 'Main Street Parking',
-      location: '123 Main Street, Downtown',
-      totalSpots: 10,
-      availableSpots: 6,
-      occupiedSpots: 4,
-      vehicleTypes: ['Bike', 'Car', 'Van']
-    },
-    {
-      id: 'mall-parking',
-      name: 'Mall/Dura Parking',
-      location: '456 Mall Road, Colombo',
-      totalSpots: 8,
-      availableSpots: 3,
-      occupiedSpots: 5,
-      vehicleTypes: ['Bike', 'Car', 'Van']
-    }
-  ];
 
   const VehicleIcon = ({ type }) => {
     const icons = {
@@ -76,32 +27,45 @@ const Dashboard = () => {
 
   const handleManageClick = (spotId) => {
     console.log(`Navigating to spot management for: ${spotId}`);
-    window.location.href = '/spot-management';
   };
 
-  // Fixed navigation function for Add Parking button
   const handleAddParkingClick = () => {
     console.log('Navigating to Add Parking page');
-    window.location.href = '/add-parking';
+    navigate('/add-parking');
   };
 
-  if (showVerifyMessage) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-gray-100 p-4">
-        <h2 className="text-2xl font-semibold text-red-600 mb-4">Please verify your email first to access the dashboard.</h2>
-        <button
-          onClick={() => navigate('/login')}
-          className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-full"
-        >
-          Go to Login
-        </button>
-      </div>
-    );
-  }
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) {
+          setError('Please login first');
+          navigate('/login');
+          return;
+        }
+        const response = await axios.get('http://localhost:5000/api/landowner/dashboard', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        if (response.data.success) {
+          setStats(response.data.stats);
+          setParkingSpots(response.data.parkingSpots);
+        } else {
+          setError(response.data.message || 'Failed to fetch dashboard data');
+        }
+      } catch (err) {
+        console.error('Error fetching dashboard data:', err);
+        setError('An error occurred while fetching dashboard data');
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  if (!isAuthenticated) {
-    return null; // or a loading spinner
-  }
+    fetchDashboardData();
+  }, [navigate]);
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -115,18 +79,39 @@ const Dashboard = () => {
           <p className="text-gray-600">Here's an overview of your parking spots.</p>
         </div>
 
+        {/* Error Message */}
+        {error && (
+          <div className="mb-4 max-w-md mx-auto bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+            {error}
+          </div>
+        )}
+
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          {stats.map((stat, index) => (
-            <div key={index} className={`${stat.bgColor} rounded-xl border-2 border-gray-200 shadow-sm p-6`}>
-              <div className="text-center">
-                <h3 className="text-sm font-medium text-gray-600 mb-2">{stat.title}</h3>
-                <p className={`text-4xl font-bold ${stat.textColor}`} style={{ fontFamily: 'Poppins, sans-serif' }}>
-                  {stat.value}
-                </p>
-              </div>
+          <div className="bg-white rounded-xl border-2 border-gray-200 shadow-sm p-6">
+            <div className="text-center">
+              <h3 className="text-sm font-medium text-gray-600 mb-2">Total Parking spots</h3>
+              <p className="text-4xl font-bold text-gray-800" style={{ fontFamily: 'Poppins, sans-serif' }}>
+                {stats.totalSpots}
+              </p>
             </div>
-          ))}
+          </div>
+          <div className="bg-white rounded-xl border-2 border-gray-200 shadow-sm p-6">
+            <div className="text-center">
+              <h3 className="text-sm font-medium text-gray-600 mb-2">Available spots</h3>
+              <p className="text-4xl font-bold text-green-600" style={{ fontFamily: 'Poppins, sans-serif' }}>
+                {stats.availableSpots}
+              </p>
+            </div>
+          </div>
+          <div className="bg-white rounded-xl border-2 border-gray-200 shadow-sm p-6">
+            <div className="text-center">
+              <h3 className="text-sm font-medium text-gray-600 mb-2">Occupied spots</h3>
+              <p className="text-4xl font-bold text-red-600" style={{ fontFamily: 'Poppins, sans-serif' }}>
+                {stats.occupiedSpots}
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Parking Spots Section */}
@@ -138,8 +123,7 @@ const Dashboard = () => {
               </h2>
               <p className="text-gray-600">View and manage all your registered parking spaces</p>
             </div>
-            {/* FIXED: Now properly navigates to add parking page */}
-            <button 
+            <button
               onClick={handleAddParkingClick}
               className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-full text-sm font-medium flex items-center space-x-2 transition-colors"
             >
@@ -151,13 +135,13 @@ const Dashboard = () => {
           {/* Parking Spots Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {parkingSpots.map((spot) => (
-              <div 
-                key={spot.id} 
+              <div
+                key={spot.id}
                 className="bg-gray-100 bg-opacity-50 border border-gray-300 rounded-lg p-6 hover:bg-opacity-70 hover:shadow-lg hover:scale-105 transition-all duration-300 cursor-pointer"
               >
                 <div className="flex items-start justify-between mb-4">
                   <div>
-                    <h3 className="font-semibold text-gray-800 text-lg">{spot.name}</h3>
+                    <h3 className="font-semibold text-gray-800 text-lg">{spot.title}</h3>
                     <p className="text-gray-600 text-sm flex items-center mt-1">
                       <MapPin size={14} className="mr-1" />
                       {spot.location}
@@ -169,15 +153,15 @@ const Dashboard = () => {
                 <div className="grid grid-cols-3 gap-4 mb-4">
                   <div className="text-center">
                     <p className="text-sm text-gray-600">Total parking spots</p>
-                    <p className="text-2xl font-bold text-gray-800">{spot.totalSpots}</p>
+                    <p className="text-2xl font-bold text-gray-800">{spot.total_slots}</p>
                   </div>
                   <div className="text-center">
                     <p className="text-sm text-gray-600">Available spots</p>
-                    <p className="text-2xl font-bold text-green-600">{spot.availableSpots}</p>
+                    <p className="text-2xl font-bold text-green-600">{spot.available_slots}</p>
                   </div>
                   <div className="text-center">
                     <p className="text-sm text-gray-600">Occupied spots</p>
-                    <p className="text-2xl font-bold text-red-600">{spot.occupiedSpots}</p>
+                    <p className="text-2xl font-bold text-red-600">{spot.occupied_spots}</p>
                   </div>
                 </div>
 
@@ -196,7 +180,7 @@ const Dashboard = () => {
 
                 {/* Action Button */}
                 <div className="pt-4 border-t border-gray-200">
-                  <button 
+                  <button
                     onClick={() => handleManageClick(spot.id)}
                     className="w-full bg-green-600 hover:bg-green-700 text-white py-3 px-4 rounded-lg text-sm font-medium transition-colors flex items-center justify-center space-x-2"
                   >

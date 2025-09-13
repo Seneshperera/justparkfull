@@ -8,6 +8,8 @@ const authRoutes = require('./routes/authroutes');
 const parkingRoutes = require('./routes/parkingroutes');
 const bookingRoutes = require('./routes/bookingroutes');
 const paymentRoutes = require('./routes/paymentroutes');
+const landownerRoutes = require('./routes/landownerroutes'); // New landowner routes
+const profileRoutes = require('./routes/profileroutes'); // New profile routes
 
 // Database connection
 require('./Config/db');
@@ -50,23 +52,35 @@ app.get('/', (req, res) => {
             auth: '/api/auth',
             parking: '/api/parking',
             booking: '/api/booking',
-            payment: '/api/payment'
+            payment: '/api/payment',
+            landowner: '/api/landowner', // New endpoint
+            profile: '/api/profile' // New endpoint
         }
     });
 });
 
-//Routes
- app.use('/api/auth', authRoutes);
- app.use('/api/parking', parkingRoutes);
- app.use('/api/booking', bookingRoutes);
- app.use('/api/payment', paymentRoutes);
+// Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/parking', parkingRoutes);
+app.use('/api/booking', bookingRoutes);
+app.use('/api/payment', paymentRoutes);
+app.use('/api/landowner', landownerRoutes); // New landowner routes
+app.use('/api/profile', profileRoutes); // New profile routes
 
 // Error handling middleware
 app.use((err, req, res, next) => {
     console.error(err.stack);
-    res.status(500).json({
+
+    // Use error status code if provided, otherwise default to 500
+    const statusCode = err.statusCode || err.status || 500;
+
+    // Use error message if provided, otherwise use a generic message
+    const message = err.message || 'Something went wrong!';
+
+    res.status(statusCode).json({
         success: false,
-        message: 'Something went wrong!'
+        message: message,
+        ...(err.details && { details: err.details }) // Include additional details if available
     });
 });
 
@@ -87,6 +101,7 @@ app.listen(PORT, () => {
     console.log(`\n🔐 Authentication:`);
     console.log(`  POST /api/auth/register - Register user`);
     console.log(`  POST /api/auth/login - Login user`);
+    console.log(`  GET  /api/auth/verify-email - Verify email`);
     console.log(`\n🅿️ Parking:`);
     console.log(`  GET  /api/parking/search - Search parking lots`);
     console.log(`  GET  /api/parking/:id - Get parking lot details`);
@@ -98,5 +113,20 @@ app.listen(PORT, () => {
     console.log(`\n💳 Payment:`);
     console.log(`  POST /api/payment/process - Process payment`);
     console.log(`  GET  /api/payment/:bookingId - Get payment details`);
+    console.log(`\n🏠 Landowner:`);
+    console.log(`  GET  /api/landowner/dashboard - Get dashboard data`);
+    console.log(`  POST /api/landowner/parking/add - Add new parking spot`);
+    console.log(`  GET  /api/landowner/parking/:spotId - Get parking spot details`);
+    console.log(`  PUT  /api/landowner/parking/:spotId - Update parking spot`);
+    console.log(`  DELETE /api/landowner/parking/:spotId - Delete parking spot`);
+    console.log(`  GET  /api/landowner/bookings - Get landowner bookings`);
+    console.log(`\n👤 Profile:`);
+    console.log(`  GET  /api/profile - Get user profile`);
+    console.log(`  PUT  /api/profile - Update user profile`);
+    console.log(`  POST /api/profile/change-password - Change password`);
+    console.log(`  GET  /api/profile/stats - Get user statistics`);
     console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+
+    // Test email configuration
+    testEmailConfiguration();
 });

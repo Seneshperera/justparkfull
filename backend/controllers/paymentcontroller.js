@@ -1,43 +1,63 @@
+
 const db = require('../Config/db');
 
-// Confirm payment
-const confirmPayment = (req, res) => {
-    console.log("💰 Processing payment confirmation");
-    
-    const { booking_id, amount, method } = req.body;
+/**
+ * Validates payment input data
+ * @param {Object} paymentData - Payment data from request body
+ * @returns {Object} Validation result with success and message
+ */
+const validatePaymentInput = (paymentData) => {
+    const { booking_id, amount, method } = paymentData;
 
-    // Validate required fields
     if (!booking_id || !amount || !method) {
+        return { success: false, message: "Booking ID, amount, and payment method are required" };
+    }
+
+    return { success: true };
+};
+
+/**
+ * Confirms a payment and updates booking status
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ */
+const confirmPayment = (req, res) => {
+    console.log("Processing payment confirmation");
+
+    // Validate input
+    const validation = validatePaymentInput(req.body);
+    if (!validation.success) {
         return res.status(400).json({
             success: false,
-            message: "Booking ID, amount, and payment method are required"
+            message: validation.message
         });
     }
 
+    const { booking_id, amount, method } = req.body;
+
     // Insert payment record
     const sql = "INSERT INTO payment (booking_id, amount, method, status) VALUES (?,?,?, 'success')";
-    
+
     db.query(sql, [booking_id, amount, method], (err, result) => {
         if (err) {
-            console.error("❌ Error processing payment:", err);
-            return res.status(500).json({ 
+            console.error("Error processing payment:", err.message);
+            return res.status(500).json({
                 success: false,
-                error: "Database error occurred while processing payment",
-                details: err.message 
+                message: "Database error occurred while processing payment"
             });
         }
 
-        console.log("✅ Payment processed successfully");
+        console.log("Payment processed successfully");
 
         // Update booking status to confirmed
         db.query("UPDATE booking SET status = 'confirmed' WHERE id = ?", [booking_id], (err) => {
             if (err) {
-                console.error("⚠️ Warning: Could not update booking status:", err);
+                console.error("Warning: Could not update booking status:", err.message);
             }
         });
 
-        res.json({ 
-            success: true, 
+        res.json({
+            success: true,
             paymentId: result.insertId,
             message: "Payment processed successfully"
         });

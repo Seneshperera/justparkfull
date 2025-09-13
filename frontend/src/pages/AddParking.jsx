@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import Navbar from './Navbar.jsx';
+import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 
 const AddParking = () => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     title: '',
     location: '',
@@ -17,6 +20,8 @@ const AddParking = () => {
   });
 
   const [uploadedImages, setUploadedImages] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
 
 
@@ -54,9 +59,49 @@ const AddParking = () => {
     setUploadedImages(prev => prev.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = () => {
-    console.log('Form submitted:', formData);
-    alert('Parking spot added successfully!');
+  const handleSubmit = async () => {
+    // Validate form
+    if (!formData.title || !formData.location || !formData.time || !formData.date ||
+        !formData.vehicleTypes.length || !formData.parkingSpots || !formData.pricePerHour ||
+        !formData.name || !formData.email || !formData.contactNumber) {
+      setError('Please fill in all required fields');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        setError('Please login first');
+        navigate('/login');
+        return;
+      }
+
+      const response = await axios.post('http://localhost:5000/api/landowner/parking/add', formData, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (response.data.success) {
+        alert('Parking spot added successfully!');
+        navigate('/dashboard'); // Navigate to dashboard to see the update
+      } else {
+        setError(response.data.message || 'Failed to add parking spot');
+      }
+    } catch (err) {
+      console.error('Error adding parking spot:', err);
+      if (err.response && err.response.data && err.response.data.message) {
+        setError(err.response.data.message);
+      } else {
+        setError('An error occurred while adding the parking spot');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -287,13 +332,23 @@ const AddParking = () => {
             </div>
           </div>
 
+          {/* Error Message */}
+          {error && (
+            <div className="flex justify-center pt-4">
+              <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded max-w-md">
+                {error}
+              </div>
+            </div>
+          )}
+
           {/* Submit Button */}
           <div className="flex justify-center pt-4">
             <button
               onClick={handleSubmit}
-              className="bg-green-600 hover:bg-green-700 text-white px-12 py-3 rounded-full text-lg font-semibold transition-colors"
+              disabled={loading}
+              className="bg-green-600 hover:bg-green-700 disabled:bg-gray-400 text-white px-12 py-3 rounded-full text-lg font-semibold transition-colors"
             >
-              Post ads
+              {loading ? 'Adding Parking Spot...' : 'Post ads'}
             </button>
           </div>
         </div>

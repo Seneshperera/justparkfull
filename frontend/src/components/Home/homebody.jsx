@@ -48,6 +48,7 @@ const homebody = () => {
             <button
               type="submit"
               className="w-full bg-[#33A21F] hover:bg-gray-400 text-white p-3 rounded-full"
+              onClick={() => navigate("/search", { state: { isDriver: false } })}
             >
               Search For Parking Places
             </button>

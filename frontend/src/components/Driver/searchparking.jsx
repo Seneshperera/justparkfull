@@ -1,34 +1,59 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import axios from 'axios'
 
 const SearchParking = () => {
     const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState('Recommended')
-  
-  const parkingSpaces = [
-    {
-      image: 'https://via.placeholder.com/80',
-      title: 'Secure Parking Lot A',
-      rating: 4,
-      reviews: 120,
-      bookings: '34 bookings',
-      isVerified: true,
-      isRecommended: true,
-      walkingTime: '5 min',
-      price: '$12',
-    },
-    {
-      image: 'https://via.placeholder.com/80',
-      title: 'Downtown Garage B',
-      rating: 5,
-      reviews: 98,
-      bookings: '45 bookings',
-      isVerified: false,
-      isRecommended: false,
-      walkingTime: '3 min',
-      price: '$10',
-    },
-  ]
+    const [activeTab, setActiveTab] = useState('Recommended')
+    const [parkingSpaces, setParkingSpaces] = useState([])
+    const [loading, setLoading] = useState(false)
+    const [error, setError] = useState('')
+    const [searchParams, setSearchParams] = useState({
+        area: '',
+        date: '',
+        fromTime: '',
+        toTime: ''
+    })
+
+    // Fetch parking spaces only when user searches with area
+    // Removed automatic fetch on mount to avoid error when area is empty
+
+    const fetchParkingSpaces = async (params = {}) => {
+        setLoading(true)
+        setError('')
+        try {
+            const queryParams = new URLSearchParams(params).toString()
+            // Add status=active filter to only get active parking spots
+            const url = `http://localhost:5000/api/parking/search?${queryParams}&status=active`
+            const response = await axios.get(url)
+
+            if (response.data.success) {
+                setParkingSpaces(response.data.data)
+            } else {
+                setError('Failed to load parking spaces')
+            }
+        } catch (err) {
+            console.error('Error fetching parking spaces:', err)
+            setError('Failed to load parking spaces')
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const handleSearch = () => {
+        if (!searchParams.area.trim()) {
+            setError('Please enter a location to search')
+            return
+        }
+        fetchParkingSpaces(searchParams)
+    }
+
+    const handleInputChange = (field, value) => {
+        setSearchParams(prev => ({
+            ...prev,
+            [field]: value
+        }))
+    }
 
   const priceMarkers = [
     { id: 1, x: '40%', y: '30%', price: '$10', isHighlighted: true },
@@ -47,7 +72,8 @@ const SearchParking = () => {
             <label className='block text-sm font-medium text-gray-700 mb-2' style={{ color: '#33A21F' }}>Park at</label>
             <input
               type="text"
-              defaultValue="Canada Water, Canada Water Station Underground Ltd, Deal Porters Way, London, UK"
+              value={searchParams.area}
+              onChange={(e) => handleInputChange('area', e.target.value)}
               className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none"
               style={{ borderColor: '#33A21F' }}
               placeholder="Enter location"
@@ -56,22 +82,45 @@ const SearchParking = () => {
 
           <div className='min-w-[200px]'>
             <label className='block text-sm font-medium text-gray-700 mb-2' style={{ color: '#33A21F' }}>From</label>
-            <select className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none bg-white" style={{ borderColor: '#33A21F' }}>
-              <option>Today at 14:00</option>
-              <option>Today at 15:00</option>
-              <option>Today at 16:00</option>
-              <option>Tomorrow at 14:00</option>
+            <select
+              value={searchParams.fromTime}
+              onChange={(e) => handleInputChange('fromTime', e.target.value)}
+              className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none bg-white"
+              style={{ borderColor: '#33A21F' }}
+            >
+              <option value="">Select time</option>
+              <option value="14:00">Today at 14:00</option>
+              <option value="15:00">Today at 15:00</option>
+              <option value="16:00">Today at 16:00</option>
+              <option value="14:00">Tomorrow at 14:00</option>
             </select>
           </div>
 
           <div className='min-w-[200px]'>
             <label className='block text-sm font-medium text-gray-700 mb-2' style={{ color: '#33A21F' }}>Until</label>
-            <select className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none bg-white" style={{ borderColor: '#33A21F' }}>
-              <option>Today at 18:00</option>
-              <option>Today at 19:00</option>
-              <option>Today at 20:00</option>
-              <option>Tomorrow at 18:00</option>
+            <select
+              value={searchParams.toTime}
+              onChange={(e) => handleInputChange('toTime', e.target.value)}
+              className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none bg-white"
+              style={{ borderColor: '#33A21F' }}
+            >
+              <option value="">Select time</option>
+              <option value="18:00">Today at 18:00</option>
+              <option value="19:00">Today at 19:00</option>
+              <option value="20:00">Today at 20:00</option>
+              <option value="18:00">Tomorrow at 18:00</option>
             </select>
+          </div>
+
+          <div className='min-w-[120px]'>
+            <button
+              onClick={handleSearch}
+              className="w-full px-6 py-3 text-white font-medium rounded-lg transition-colors hover:opacity-90 mt-6"
+              style={{ backgroundColor: '#33A21F' }}
+              disabled={loading}
+            >
+              {loading ? 'Searching...' : 'Search'}
+            </button>
           </div>
         </div>
       </div>
@@ -102,61 +151,68 @@ const SearchParking = () => {
         {/* Parking List */}
         <div className='w-full lg:w-96 bg-gray-50 h-full overflow-y-auto'>
           <div className='p-4 space-y-4'>
-            {parkingSpaces.map((space, index) => (
-              <div key={index} className='w-full bg-white rounded-lg border-2 border-gray-200 hover:shadow-lg transition-shadow'>
-                {space.isRecommended && (
-                  <div className='w-full text-white text-xs font-bold px-4 py-2 rounded-t-lg' style={{ backgroundColor: '#FF8C00' }}>
-                    Recommended
-                  </div>
-                )}
+            {loading ? (
+              <div className="text-center py-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600 mx-auto"></div>
+                <p className="mt-2 text-gray-600">Loading parking spaces...</p>
+              </div>
+            ) : error ? (
+              <div className="text-center py-8">
+                <p className="text-red-600">{error}</p>
+              </div>
+            ) : parkingSpaces.length === 0 ? (
+              <div className="text-center py-8">
+                <p className="text-gray-600">
+                  {searchParams.area.trim() ? 'No parking spaces found. Try a different location.' : 'Enter a location above and click Search to find parking spaces.'}
+                </p>
+              </div>
+            ) : (
+              parkingSpaces.map((space, index) => (
+                <div key={space.id || index} className='w-full bg-white rounded-lg border-2 border-gray-200 hover:shadow-lg transition-shadow'>
+                  <div className='p-4'>
+                    <div className='flex flex-row gap-4'>
+                      <div className='w-20 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-gray-200 flex items-center justify-center'>
+                        <span className='text-gray-500 text-xs'>PARKING</span>
+                      </div>
 
-                <div className='p-4'>
-                  <div className='flex flex-row gap-4'>
-                    <div className='w-20 h-16 rounded-lg overflow-hidden flex-shrink-0'>
-                      <img
-                        src={space.image}
-                        alt="Parking space"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
+                      <div className='flex-1 flex flex-col'>
+                        <h3 className='font-medium text-gray-900 hover:text-[#33A21F] cursor-pointer transition-colors text-base'>
+                          {space.title}
+                        </h3>
+                        <p className='text-sm text-gray-600 mt-1'>{space.location}</p>
 
-                    <div className='flex-1 flex flex-col'>
-                      <h3 className='font-medium text-gray-900 hover:text-[#33A21F] cursor-pointer transition-colors text-base'>
-                        {space.title}
-                      </h3>
-
-                      <div className='flex items-center gap-3 mt-2'>
-                        <div className='flex items-center'>
-                          <span className='text-yellow-400 text-sm'>{'★'.repeat(space.rating)}</span>
-                          <span className='text-xs text-gray-600 ml-1'>({space.reviews})</span>
+                        <div className='flex items-center gap-3 mt-2'>
+                          <span className='text-xs text-gray-600'>
+                            {space.available_slots} slots available
+                          </span>
+                          <span className='text-xs text-gray-600'>
+                            Total: {space.total_slots} slots
+                          </span>
                         </div>
 
-                        <span className='text-xs text-gray-600'>{space.bookings}</span>
+                        <div className='flex items-center gap-1 mt-2 text-xs text-gray-600'>
+                          <span>👤</span>
+                          <span>{space.contact_name}</span>
+                        </div>
 
-                        {space.isVerified && (
-                          <div className='w-4 h-4 rounded-full flex items-center justify-center' style={{ backgroundColor: '#33A21F' }}>
-                            <div className='w-2 h-2 bg-white rounded-full'></div>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className='flex items-center gap-1 mt-2 text-xs text-gray-600'>
-                        <span>🚶</span>
-                        <span>{space.walkingTime} to destination</span>
+                        <div className='flex items-center gap-1 mt-1 text-xs text-gray-600'>
+                          <span>📞</span>
+                          <span>{space.contact_number}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <button
-                    className='w-full text-white font-medium py-3 px-4 rounded-lg mt-4 transition-colors hover:opacity-90'
-                    style={{ backgroundColor: '#33A21F' }}
-                    onClick={() => navigate('/booking')}
-                  >
-                    Reserve for {space.price}
-                  </button>
+                    <button
+                      className='w-full text-white font-medium py-3 px-4 rounded-lg mt-4 transition-colors hover:opacity-90'
+                      style={{ backgroundColor: '#33A21F' }}
+                      onClick={() => navigate('/booking', { state: { selectedParking: space } })}
+                    >
+                      Reserve for Rs. {space.price_per_hour}/hr
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
